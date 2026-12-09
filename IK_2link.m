@@ -18,7 +18,9 @@ tol = 1e-12;
 unreachable = cos_q_2 < -1 - tol | cos_q_2 > 1 + tol;
 if any(unreachable)
     first_bad_row = find(unreachable, 1);
-    error('Traj 第 %d 行超出机械臂可达范围。', first_bad_row);
+    error('轨迹第 %d 个点 (%.3f, %.3f) 距原点 %.3f m，机械臂最长 %.2f m。', ...
+        first_bad_row, px(first_bad_row), py(first_bad_row), ...
+        hypot(px(first_bad_row), py(first_bad_row)), L_1 + L_2);
 end
 cos_q_2 = max(-1, min(1, cos_q_2));
 

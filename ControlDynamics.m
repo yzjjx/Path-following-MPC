@@ -1,4 +1,4 @@
-function [dx] = ControlDynamics(x, u)
+function [dx, h] = ControlDynamics(x, u)
     % 物理量
     m_1 = 23.902;
     m_2 = 3.88;

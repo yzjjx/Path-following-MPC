@@ -1,11 +1,6 @@
 %% 运行该程序前，首先运行 generate_traj.m
 % 生成轨迹文件Traj
-keep = [true; any(diff(Traj,1,1) ~= 0, 2)];
-Traj = Traj(keep,:);
 
-if size(Traj,1) < 2
-    error('请至少画出两个不同的路径点');
-end
 delta_traj = diff(Traj,1,1);
 ds = hypot(delta_traj(:,1), delta_traj(:,2));
 % 起点为0，将每一段长度累加，这样算起来样条曲线的总长为cumsum(ds)

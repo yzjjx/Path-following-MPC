@@ -12,7 +12,6 @@ function J = cost_fun(w, X, s_path, Traj, tangent_path)
     J = 0;
 
     for k = 1:N
-
         % 第 k 个预测时刻的路径弧长和速度
         s_hat = X(5,k);
         v_s = X(6,k);
@@ -20,13 +19,10 @@ function J = cost_fun(w, X, s_path, Traj, tangent_path)
         % fmincon 试算时可能暂时越界，查表坐标限制在表内
         s_query = min(max(s_hat, 0), s_path(end));
 
-        % 1. 用弧长查出参考点的 XY 坐标
-        p_ref = interp1(s_path, Traj, s_query, 'linear').';
-
-        % 2. 找出参考点落在哪一段，并取该段的单位切向量
-        idx = find(s_path <= s_query, 1, 'last');
-        idx = min(idx, size(tangent_path, 1));
-        tangent = tangent_path(idx,:).';
+        % 直接取弧长最接近 s_hat 的轨迹点
+        [~, idx] = min(abs(s_path - s_hat));
+        p_ref = Traj(idx,:).';
+        tangent = tangent_path(min(idx,end),:).';  % 终点沿用最后一段的方向
 
         % 3. 论文公式（2）
         e  = p_ref - P_ee(:,k);
@@ -34,6 +30,7 @@ function J = cost_fun(w, X, s_path, Traj, tangent_path)
         ec = e - el;
 
         % 4. 给参考点一个前进速度，接近终点时逐渐降到 0
+        % 路径总长度减去当前弧长，剩余距离越小，参考速度越小，最大是0.05 m/s
         remaining = s_path(end) - s_query;
         v_ref = min(0.05, 2*remaining);
 

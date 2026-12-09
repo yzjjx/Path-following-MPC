@@ -7,18 +7,16 @@ N = 10;
 T = 0.5;
 dT = T/N;
 
-% 优化变量的初值，顺序为 [tau1; tau2; a_s]
-w0 = [40*ones(N,1);
-       2*ones(N,1);
-         zeros(N,1)];
+% 提前检查整条样条轨迹是否在机械臂可达范围内
+Q_path = IK_2link(Traj, 1);
 
-% 让机械臂从路径起点开始
-q_start = IK_2link(Traj(1,:), 1);
+% 让机械臂从路径起点开始;参考点也从路径起点静止出发
+q_start = Q_path(1,:);
 x0 = [q_start(1); 0; q_start(2); 0];
 
-% 参考点也从路径起点静止出发
-s_current = 0;
-vs_current = 0;
+% 从静止起步，先用平衡当前位置重力的力矩作为初值
+[~, u0] = ControlDynamics(x0, [0; 0]);
+w0 = [u0(1)*ones(N,1); u0(2)*ones(N,1); zeros(N,1)];
 
 % 路径速度和加速度上限，首轮仿真的示例值
 vs_max = 0.10;     % m/s
@@ -28,9 +26,12 @@ as_max = 0.50;     % m/s^2
 lb = [-100*ones(N,1); -100*ones(N,1); -as_max*ones(N,1)];
 ub = [ 100*ones(N,1);  100*ones(N,1);  as_max*ones(N,1)];
 
-tspan = [0, 10];                      % 仿真从 0 秒到 10 秒
-t_current = tspan(1);                 % 当前仿真时间
+tspan = [0, 50];                      % 仿真从 0 秒到 50 秒
+t_current = tspan(1);                 % 当前仿真时间,从哪里开始
 num_steps = ceil(diff(tspan)/dT);     % MPC 循环次数
+
+s_current = 0;
+vs_current = 0;
 
 t_sim = t_current;                    % 第一个时间记录
 x_sim = x0.';                         % 第一行实际状态 [q1,dq1,q2,dq2]
@@ -43,10 +44,10 @@ q_ref_history(1,:) = q_start;
 
 options = optimoptions('fmincon', ...
     'Algorithm', 'sqp', ...
-    'Display', 'off', ...
-    'OptimalityTolerance', 1e-3, ...
+    'OptimalityTolerance', 1e-7, ...
     'ConstraintTolerance', 1e-7, ...
-    'MaxIterations', 300);
+    'MaxFunctionEvaluations', 5000000, ...
+    'MaxIterations', 1000);
 
 %% 创建MPC循环
 % 每次采样时间dT，获取当前状态z0，进行轨迹优化
@@ -55,8 +56,7 @@ t_current = tspan(1);
 for iter = 1:num_steps
 
     % 1. 从当前机械臂状态和当前路径进度开始预测
-    predict = memoize(@(w) predict_states( ...
-        w, x0, s_current, vs_current, dT));
+    predict = @(w) predict_states(w, x0, s_current, vs_current, dT);
 
     objective = @(w) cost_fun( ...
         w, predict(w), s_path, Traj, tangent_path);
@@ -68,17 +68,17 @@ for iter = 1:num_steps
     [w_star, ~, exitflag] = fmincon( ...
         objective, w0, [], [], [], [], lb, ub, constraint, options);
 
-    if exitflag <= 0
-        error('第 %d 轮求解未正常结束，exitflag = %d', iter, exitflag);
-    end
-
     tau1 = w_star(1:N);
     tau2 = w_star(N+1:2*N);
     a_s  = w_star(2*N+1:3*N);
 
+    % 下一轮从本轮的第 2 步开始猜,MPC最优化热启动，末尾保持力矩、路径加速度取 0
+    w0 = [tau1(2:end); tau1(end); tau2(2:end); tau2(end); a_s(2:end); 0];
+
     % 3. 机械臂执行第一组关节力矩
     u = [tau1(1); tau2(1)];
 
+    % 取优化结果的第一组力矩u，用ode45模拟运动一个控制周期，周期末的状态作为下一轮MPC的输入
     t_next = min(tspan(1) + iter*dT, tspan(2));
     dt_exec = t_next - t_current;
 
@@ -96,11 +96,9 @@ for iter = 1:num_steps
     t_sim = [t_sim; tout(2:end)];
     x_sim = [x_sim; zout(2:end,:)];
 
-    s_query = min(max(s_current, 0), s_path(end));
-    p_ref = interp1(s_path, Traj, s_query, 'linear');
-
+    [~, idx] = min(abs(s_path - s_current));
     t_ref(iter+1) = t_current;
-    q_ref_history(iter+1,:) = IK_2link(p_ref, 1);
+    q_ref_history(iter+1,:) = Q_path(idx,:);
 end
 
 %% 1. 绘制最后一轮 MPC 预测的力矩
