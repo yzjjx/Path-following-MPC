@@ -53,10 +53,7 @@ $$
 下面给出论文的公式18：
 
 $$
-L_{\mathrm{cont}}(x)
-= w_c \| e_c(x) \|_2^2
-+ w_l \| e_l(x) \|_2^2
-+ w_{v_s} \big(v_{\mathrm{desired}} - v_s\big)^2
+L_{\mathrm{cont}}(x)= w_c \| e_c(x) \|_2^2+ w_l \| e_l(x) \|_2^2 + w_{v_s} \big(v_{\mathrm{desired}} - v_s\big)^2
 $$
 
 **根据一段轨迹来说明各个量应该如何计算：**
@@ -83,9 +80,7 @@ $t(\hat{s})$ 就是把每一小段的位移向量除以这一段的长度，得�
 从第 $k-1$ 个点 $(x_{k-1},y_{k-1})$ 到第 $k$ 个点 $(x_k,y_k)$，单位切向量是W
 
 $$
-\hat{\mathbf t}_{k-1}
-=
-\frac{[\,x_k-x_{k-1},\ y_k-y_{k-1}\,]}
+\hat{\mathbf t}_{k-1}=\frac{[\,x_k-x_{k-1},\ y_k-y_{k-1}\,]}
 {\sqrt{(x_k-x_{k-1})^2+(y_k-y_{k-1})^2}}
 $$
 
